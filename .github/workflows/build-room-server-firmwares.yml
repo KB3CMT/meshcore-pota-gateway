@@ -1,4 +1,4 @@
-name: Build Room Server Firmwares
+name: Build POTA Gateway Firmwares
 
 permissions:
   contents: write
@@ -7,11 +7,12 @@ on:
   workflow_dispatch:
   push:
     tags:
+      - 'pota-gateway-*'
       - 'room-server-*'
 
 jobs:
-  build-room-server-firmwares:
+  build-pota-gateway-firmwares:
     uses: ./.github/workflows/firmware-builder.yml
     with:
       firmware_type: 'room-server'
-      release_title_prefix: 'Room Server Firmware'
+      release_title_prefix: 'POTA Gateway Firmware'

@@ -100,7 +100,7 @@ Operate the LoRa side under the amateur rules that apply to you. The gateway's W
 
 ## Flash and first setup
 
-Published image: `v1.18.0+pota` on branch `cursor/pota-v1.18-ced6` (ported onto MeshCore v1.18.0).
+Published image: `v1.18.0+pota` on branch `gateway/1.18` (MeshCore v1.18.0 plus the POTA gateway overlay). This tree builds only the four `_room_server_pota` environments.
 
 - Browser flasher, zip, and checklist: [getontheair.app/meshcore-pota](https://getontheair.app/meshcore-pota/)
 - Boards: Heltec V3, Heltec V4, Heltec V4 R8, XIAO ESP32-S3 + SX1262
@@ -127,7 +127,7 @@ room.post SPOT KB3CMT US-0001 14.235 SSB Testing MeshCore Gateway
 
 Serial should show `[POTA] Queued` and then `[POTA] OK HTTP 200`. Then check pota.app.
 
-Other roles from this same tree (companion, repeater, plain room server) are on the [test builds](https://getontheair.app/meshcore-test/) page. Flash a `_pota` image only on the gateway.
+Flash a `_pota` image only on the gateway board. Companion, repeater, and plain room-server images are not built from this branch.
 
 ## Help test
 
@@ -137,7 +137,7 @@ Useful reports: a spot that should have been accepted and was not, a spot that s
 
 ## This repository
 
-This is KB3CMT's fork of [meshcore-dev/MeshCore](https://github.com/meshcore-dev/MeshCore), published from `build/pota-all` and ported onto MeshCore v1.18.0. Upstream MeshCore is the mesh protocol and the stock firmware: [docs.meshcore.io](https://docs.meshcore.io), clients at [meshcore.io](https://meshcore.io).
+This is KB3CMT's fork of [meshcore-dev/MeshCore](https://github.com/meshcore-dev/MeshCore), trimmed on `gateway/1.18` to the four POTA gateway builds. Upstream MeshCore is the mesh protocol and the stock firmware: [docs.meshcore.io](https://docs.meshcore.io), clients at [meshcore.io](https://meshcore.io).
 
 | Topic | Where |
 |---|---|

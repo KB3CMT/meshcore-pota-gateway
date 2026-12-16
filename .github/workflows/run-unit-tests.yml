@@ -3,6 +3,9 @@ name: Run Unit Tests
 on:
   push:
     branches:
+      - gateway/1.18
+      - gateway/1.19
+      - build/pota-all
       - main
       - master
   pull_request:
@@ -20,7 +23,12 @@ jobs:
         uses: ./.github/actions/setup-build-environment
 
       - name: Run Unit Tests
-        run: pio test -e native -e native_kiss_modem -e native_gps -vv
+        run: pio test -e native -e native_gps -vv
+
+      - name: Run POTA guard host tests
+        run: |
+          g++ -std=c++17 -I examples/pota_gateway -o /tmp/test_pota_guard examples/pota_guard_test/test_pota_guard.cpp
+          /tmp/test_pota_guard
 
       - name: Upload Test Results
         # Upload test results even if the test step failed.
