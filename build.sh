@@ -14,28 +14,17 @@ Commands:
   build-firmware <target>: Build the firmware for the given build target.
   build-firmwares: Build all firmwares for all targets.
   build-matching-firmwares <build-match-spec>: Build all firmwares for build targets containing the string given for <build-match-spec>.
-  build-companion-firmwares: Build all companion firmwares for all build targets.
-  build-repeater-firmwares: Build all repeater firmwares for all build targets.
-  build-room-server-firmwares: Build all chat room server firmwares for all build targets.
+  build-room-server-firmwares: Build all POTA gateway firmwares for all build targets.
 
 Examples:
-Build firmware for the "RAK_4631_repeater" device target
-$ sh build.sh build-firmware RAK_4631_repeater
+Build firmware for the "Heltec_v3_room_server_pota" device target
+$ sh build.sh build-firmware Heltec_v3_room_server_pota
 
-Build all firmwares for device targets containing the string "RAK_4631"
-$ sh build.sh build-matching-firmwares <build-match-spec>
+Build all firmwares for device targets containing the string "heltec_v4"
+$ sh build.sh build-matching-firmwares heltec_v4
 
-Build all companion firmwares
-$ sh build.sh build-companion-firmwares
-
-Build all repeater firmwares
-$ sh build.sh build-repeater-firmwares
-
-Build all chat room server firmwares
+Build all POTA gateway firmwares
 $ sh build.sh build-room-server-firmwares
-
-Build all kiss radio firmwares
-$ sh build.sh build-kiss-radio-firmwares
 
 Environment Variables:
   DISABLE_DEBUG=1: Disables all debug logging flags (MESH_DEBUG, MESH_PACKET_LOGGING, etc.)
@@ -45,11 +34,11 @@ Examples:
 Build without debug logging:
 $ export FIRMWARE_VERSION=v1.0.0
 $ export DISABLE_DEBUG=1
-$ sh build.sh build-firmware RAK_4631_repeater
+$ sh build.sh build-firmware Heltec_v3_room_server_pota
 
 Build with debug logging (default, uses flags from variant files):
 $ export FIRMWARE_VERSION=v1.0.0
-$ sh build.sh build-firmware RAK_4631_repeater
+$ sh build.sh build-firmware Heltec_v3_room_server_pota
 EOF
 }
 
@@ -240,8 +229,8 @@ build_room_server_firmwares() {
 #  build_firmware "Heltec_v3_room_server"
 #  build_firmware "RAK_4631_room_server"
 
-  # build all room server firmwares
-  build_all_firmwares_by_suffix "_room_server"
+  # build all POTA gateway firmwares
+  build_all_firmwares_by_suffix "_room_server_pota"
 
 }
 
@@ -257,8 +246,6 @@ build_kiss_modem_firmwares() {
 }
 
 build_firmwares() {
-  build_companion_firmwares
-  build_repeater_firmwares
   build_room_server_firmwares
 }
 
@@ -300,5 +287,5 @@ elif [[ $1 == "get-companion-firmwares-to-build" ]]; then
 elif [[ $1 == "get-repeater-firmwares-to-build" ]]; then
   get_pio_envs_ending_with_string "_repeater"
 elif [[ $1 == "get-room-server-firmwares-to-build" ]]; then
-  get_pio_envs_ending_with_string "_room_server"
+  get_pio_envs_ending_with_string "_room_server_pota"
 fi
