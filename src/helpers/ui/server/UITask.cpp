@@ -2,6 +2,9 @@
 #include "target.h"
 #include <Arduino.h>
 #include <helpers/CommonCLI.h>
+#ifdef WITH_POTA_GATEWAY
+#include "pota_spotter.h"
+#endif
 
 #ifndef USER_BTN_PRESSED
 #define USER_BTN_PRESSED LOW
@@ -98,6 +101,18 @@ long UITask::renderCurrScreen() {
     _display->setColor(UIColor::primary_txt);
     _display->print(_node_prefs->node_name);
 
+#ifdef WITH_POTA_GATEWAY
+    {
+      char ipLine[24];
+      char extra[24];
+      PotaSpotter::formatScreen(ipLine, sizeof(ipLine), extra, sizeof(extra));
+      _display->setCursor(0, 10);
+      _display->print(ipLine);
+      _display->setCursor(0, 40);
+      _display->print(extra);
+    }
+#endif
+
     // freq / sf
     _display->setCursor(0, 20);
     sprintf(tmp, "FREQ: %06.3f SF%d", _node_prefs->freq, _node_prefs->sf);
@@ -125,6 +140,16 @@ void UITask::loop() {
       _display->turnOn();
       Serial.println("Powering Off");
       _powering_off_at = millis() + POWEROFF_DELAY; 
+  }
+#endif
+
+#ifdef WITH_POTA_GATEWAY
+  if (PotaSpotter::staIsUp() && !_display->isOn()) {
+    _display->turnOn();
+    _auto_off = millis() + AUTO_OFF_MILLIS;
+  }
+  if (PotaSpotter::staIsUp()) {
+    _auto_off = millis() + AUTO_OFF_MILLIS;
   }
 #endif
 

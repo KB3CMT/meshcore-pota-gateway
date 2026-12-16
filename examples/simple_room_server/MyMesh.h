@@ -33,7 +33,7 @@
 #endif
 
 #ifndef FIRMWARE_VERSION
-  #define FIRMWARE_VERSION   "v1.19.0"
+  #define FIRMWARE_VERSION   "v1.19.0+pota"
 #endif
 
 #ifndef LORA_FREQ

@@ -2,6 +2,12 @@
 #include <Mesh.h>
 
 #include "MyMesh.h"
+#if defined(ESP32)
+  #include <helpers/esp32/SPIFFSMount.h>
+#endif
+#ifdef WITH_POTA_GATEWAY
+#include "pota_spotter.h"
+#endif
 
 #ifdef ETHERNET_ENABLED
   #define ETHERNET_CLI_BANNER "MeshCore Room Server CLI"
@@ -55,7 +61,7 @@ void setup() {
   IdentityStore store(LittleFS, "/identity");
   store.begin();
 #elif defined(ESP32)
-  SPIFFS.begin(true);
+  mountSPIFFS();
   fs = &SPIFFS;
   IdentityStore store(SPIFFS, "/identity");
 #else
@@ -81,6 +87,10 @@ void setup() {
   sensors.begin();
 
   the_mesh.begin(fs);
+
+#ifdef WITH_POTA_GATEWAY
+  PotaSpotter::initWiFi(the_mesh.getNodePrefs()->password);
+#endif
 
 #ifdef DISPLAY_CLASS
   ui_task.begin(the_mesh.getNodePrefs(), FIRMWARE_BUILD_DATE, FIRMWARE_VERSION, "< Room Server >");
@@ -160,5 +170,8 @@ void loop() {
   board.loop();
 #ifdef HAS_EXTERNAL_WATCHDOG
   external_watchdog.loop();
+#endif
+#ifdef WITH_POTA_GATEWAY
+  PotaSpotter::handleLoop();
 #endif
 }

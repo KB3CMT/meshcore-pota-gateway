@@ -1,6 +1,18 @@
 #include "MyMesh.h"
+#include "RoomAuth.h"
 #include <helpers/UTF8Helpers.h>
 #include <algorithm>
+
+static_assert(static_cast<uint8_t>(room_server::LoginPermission::Guest) == PERM_ACL_GUEST,
+              "room login guest permission must match the ACL role");
+static_assert(static_cast<uint8_t>(room_server::LoginPermission::ReadWrite) == PERM_ACL_READ_WRITE,
+              "room login read/write permission must match the ACL role");
+static_assert(static_cast<uint8_t>(room_server::LoginPermission::Admin) == PERM_ACL_ADMIN,
+              "room login admin permission must match the ACL role");
+
+#ifdef WITH_POTA_GATEWAY
+#include "pota_spotter.h"
+#endif
 
 #define REPLY_DELAY_MILLIS          1500
 #define PUSH_NOTIFY_DELAY_MILLIS    2000
@@ -66,6 +78,10 @@ void MyMesh::storePost(const mesh::Identity &author, const char *postData) {
   next_push = futureMillis(PUSH_NOTIFY_DELAY_MILLIS);
   _num_posted++; // stats
   MESH_DEBUG_PRINTLN("room.post: next_post_idx=%d num_posted=%d push scheduled", next_post_idx, _num_posted);
+
+#ifdef WITH_POTA_GATEWAY
+  PotaSpotter::processMessage(nullptr, postData, author.pub_key, PUB_KEY_SIZE);
+#endif
 }
 
 void MyMesh::pushPostToClient(ClientInfo *client, PostInfo &post) {
@@ -327,6 +343,7 @@ void MyMesh::onAnonDataRecv(mesh::Packet *packet, const uint8_t *secret, const m
                             uint8_t *data, size_t len) {
   if (packet->getPayloadType() == PAYLOAD_TYPE_ANON_REQ) { // received an initial request by a possible admin
                                                            // client (unknown at this stage)
+    if (len < 9) return;
     uint32_t sender_timestamp, sender_sync_since;
     memcpy(&sender_timestamp, data, 4);
     memcpy(&sender_sync_since, &data[4], 4); // sender's "sync messags SINCE x" timestamp
@@ -343,19 +360,14 @@ void MyMesh::onAnonDataRecv(mesh::Packet *packet, const uint8_t *secret, const m
       }
     }
     if (client == NULL) {
-      uint8_t perm;
-      if (strcmp((char *)&data[8], _prefs.password) == 0) { // check for valid admin password
-        perm = PERM_ACL_ADMIN;
-      } else {
-        if (strcmp((char *)&data[8], _prefs.guest_password) == 0) {   // check the room/public password
-          perm = PERM_ACL_READ_WRITE;
-        } else if (_prefs.allow_read_only) {
-          perm = PERM_ACL_GUEST;
-        } else {
-          MESH_DEBUG_PRINTLN("Incorrect room password");
-          return; // no response. Client will timeout
-        }
+      const auto login_permission = room_server::resolveLoginPermission((char *)&data[8], _prefs.password,
+                                                                        _prefs.guest_password,
+                                                                        _prefs.allow_read_only);
+      if (login_permission == room_server::LoginPermission::Rejected) {
+        MESH_DEBUG_PRINTLN("Incorrect room password");
+        return; // no response. Client will timeout
       }
+      uint8_t perm = static_cast<uint8_t>(login_permission);
 
       client = acl.putClient(sender, 0);  // add to known clients (if not already known)
       if (client == NULL) return;
@@ -366,12 +378,15 @@ void MyMesh::onAnonDataRecv(mesh::Packet *packet, const uint8_t *secret, const m
       }
 
       MESH_DEBUG_PRINTLN("Login success!");
+      uint8_t existing = client->permissions & PERM_ACL_ROLE_MASK;
+      if (existing > perm) perm = existing;  // never demote (e.g. admin logging in with guest password)
+
       client->last_timestamp = sender_timestamp;
       client->extra.room.sync_since = sender_sync_since;
       client->extra.room.pending_ack = 0;
       client->extra.room.push_failures = 0;
 
-      client->permissions &= ~0x03;
+      client->permissions &= ~PERM_ACL_ROLE_MASK;
       client->permissions |= perm;
       memcpy(client->shared_secret, secret, PUB_KEY_SIZE);
 
@@ -985,6 +1000,12 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
       Serial.printf("\n");
     }
     reply[0] = 0;
+#ifdef WITH_POTA_GATEWAY
+  } else if (strcmp(command, "pota") == 0) {
+    PotaSpotter::formatStatus(reply, 160);
+  } else if (strncmp(command, "pota ", 5) == 0) {
+    PotaSpotter::handleAdmin(command + 5, reply, 160);
+#endif
   } else if (strncmp(command, "room.post", 9) == 0) {
     char* msg = command + 9;
     while (*msg == ' ') msg++;
