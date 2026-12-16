@@ -1,5 +1,7 @@
 # MeshCore POTA Gateway
 
+This branch is a frozen snapshot of the published `v1.17.1+` line at `3ae34e60`. It is not trimmed.
+
 You hike into a park, get the mast up, and the phone says no service. Without a spot, the pileup crawls. SOTAMAT means stopping the activation to run FT8 on the HF rig. APRS and Winlink gateways take their own setup. Asking the first hunter to spot you only works if they stay on frequency.
 
 This gateway is the other path. A field operator uses a separate LoRa board and the MeshCore app, and posts one line into a room:
