@@ -15,7 +15,7 @@ Use **one live gateway** on a mesh. A second flashed board is a spare, not a sec
 
 - Heltec WiFi LoRa 32 V3 (ESP32-S3 + SX1262)
 - USB cable and PlatformIO (`pio`) on the build machine
-- This tree: MeshCore v1.18.0+pota with `examples/pota_gateway/`
+- This tree: MeshCore v1.19.0+pota with `examples/pota_gateway/`
 - A phone or laptop for the Wi-Fi portal (`MeshCore-POTA-Gateway` / `192.168.4.1`)
 - A MeshCore client (official app + companion radio, or another mesh node) **or** USB serial for a dry run
 - The **same LoRa radio settings** as the rest of your mesh (frequency, bandwidth, spreading factor, coding rate)

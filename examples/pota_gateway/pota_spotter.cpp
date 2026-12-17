@@ -464,7 +464,7 @@ static int httpsPostJson(const char* host, const char* path, const char* json,
     int bodyLen = (int)strlen(json);
     tls.printf("POST %s HTTP/1.1\r\n", path);
     tls.printf("Host: %s\r\n", host);
-    tls.print("User-Agent: MeshCore-POTA-Gateway/v1.18.0+pota\r\n");
+    tls.print("User-Agent: MeshCore-POTA-Gateway/v1.19.0+pota\r\n");
     tls.print("Content-Type: application/json\r\n");
     tls.printf("Content-Length: %d\r\n", bodyLen);
     tls.print("Connection: close\r\n\r\n");
