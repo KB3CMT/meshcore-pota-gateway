@@ -2,7 +2,7 @@
 
 #include <cstring>
 
-#include "../../src/helpers/AdvertDataHelpers.cpp"
+#include "helpers/AdvertDataHelpers.h"
 
 TEST(AdvertDataParser, EmptyPayloadIsInvalid) {
   AdvertDataParser parser(nullptr, 0);
