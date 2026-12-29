@@ -331,18 +331,33 @@ void CommonCLI::handleCommand(uint32_t sender_timestamp, char* command, char* re
         strcpy(reply, "can't find custom var");
       }
     } else if (memcmp(command, "sensor list", 11) == 0) {
+      const int reply_max = 160;
       char* dp = reply;
-      int start = 0;
       int end = _sensors->getNumSettings();
-      if (strlen(command) > 11) {
-        start = _atoi(command+12);
+      int start = 0;
+      bool bad_start = false;
+      if (command[11] == ' ') {
+        const char* arg = command + 12;
+        if (*arg == 0) {
+          bad_start = true;
+        } else {
+          for (const char* p = arg; *p; p++) {
+            if (*p < '0' || *p > '9') bad_start = true;
+          }
+          uint32_t parsed = _atoi(arg);
+          if (parsed > 100000u) bad_start = true;
+          start = (int)parsed;
+        }
+      } else if (command[11] != 0) {
+        bad_start = true;
       }
-      if (start >= end) {
+      if (bad_start || start < 0 || start > end) {
+        strcpy(reply, "Err - bad start");
+      } else if (start >= end) {
         strcpy(reply, "no custom var");
       } else {
-        const int reply_max = 160;    // callers pass a 160-byte reply buffer
         const int next_reserve = 16;  // room for "... next:NNN"
-        sprintf(dp, "%d vars\n", end);
+        snprintf(dp, reply_max, "%d vars\n", end);
         dp = strchr(dp, 0);
         int i;
         for (i = start; i < end; i++) {
