@@ -131,6 +131,9 @@ bool Adafruit_LittleFS::format (void)
 // Open a file or folder
 Adafruit_LittleFS_Namespace::File Adafruit_LittleFS::open (char const *filepath, uint8_t mode)
 {
+  // A failed mount calls lfs_deinit() and frees the caches. Do not touch
+  // littlefs until begin() has mounted, or File() will use-after-free.
+  if (!_mounted) return Adafruit_LittleFS_Namespace::File(*this);
   // No lock is required here ... the File() object will synchronize with the mutex provided
   return Adafruit_LittleFS_Namespace::File(filepath, mode, *this);
 }
@@ -138,6 +141,8 @@ Adafruit_LittleFS_Namespace::File Adafruit_LittleFS::open (char const *filepath,
 // Check if file or folder exists
 bool Adafruit_LittleFS::exists (char const *filepath)
 {
+  if (!_mounted) return false;
+
   struct lfs_info info;
   _lockFS();
 
@@ -151,6 +156,8 @@ bool Adafruit_LittleFS::exists (char const *filepath)
 // Create a directory, create intermediate parent if needed
 bool Adafruit_LittleFS::mkdir (char const *filepath)
 {
+  if (!_mounted) return false;
+
   bool ret = true;
   const char* slash = filepath;
   if ( slash[0] == '/' ) slash++;    // skip root '/'
@@ -190,6 +197,8 @@ bool Adafruit_LittleFS::mkdir (char const *filepath)
 // Remove a file
 bool Adafruit_LittleFS::remove (char const *filepath)
 {
+  if (!_mounted) return false;
+
   _lockFS();
 
   int err = lfs_remove(&_lfs, filepath);
@@ -202,6 +211,8 @@ bool Adafruit_LittleFS::remove (char const *filepath)
 // Rename a file
 bool Adafruit_LittleFS::rename (char const *oldfilepath, char const *newfilepath)
 {
+  if (!_mounted) return false;
+
   _lockFS();
 
   int err = lfs_rename(&_lfs, oldfilepath, newfilepath);
@@ -214,6 +225,8 @@ bool Adafruit_LittleFS::rename (char const *oldfilepath, char const *newfilepath
 // Remove a folder
 bool Adafruit_LittleFS::rmdir (char const *filepath)
 {
+  if (!_mounted) return false;
+
   _lockFS();
 
   int err = lfs_remove(&_lfs, filepath);
@@ -232,6 +245,8 @@ bool Adafruit_LittleFS::rmdir_r (char const *filepath)
    to see if issues (such as the orphans in threaded linked list) are resolved.
    https://github.com/ARMmbed/littlefs/issues/43
    */
+  if (!_mounted) return false;
+
   _lockFS();
 
   int err = lfs_remove(&_lfs, filepath);

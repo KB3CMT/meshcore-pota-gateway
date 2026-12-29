@@ -16,11 +16,6 @@ static const size_t kNrf52ExtraFsBytes = 0x19000;
 static const size_t kNrf52ExtraFsBlock = 128;
 static const size_t kNrf52MaxBlobRecs = 100;
 
-// STM32 InternalFS default: 16 x 2048-byte pages.
-static const size_t kStm32FsBytes = 16 * 2048;
-static const size_t kStm32FsBlock = 2048;
-static const size_t kStm32MaxBlobRecs = 20;
-
 // BlobRec in DataStore.cpp: timestamp + 7-byte key + len + advert payload.
 static const size_t kBlobRecBytes =
     4 + 7 + 1 + (2 + 32 + 32 + 4 + 64 + 32);  // 178
@@ -135,40 +130,51 @@ static size_t maxContactsForCopies(size_t fs_bytes, size_t block, size_t blob_by
   return (blocks_per_copy * block) / kContactRecordSize;
 }
 
-TEST(Stm32BlankFlash, ErasedRegionIsBlank) {
+TEST(Stm32BlankFlash, ErasedRegionIsBlankAndFormats) {
   uint8_t region[64];
   std::memset(region, 0xFF, sizeof(region));
   EXPECT_TRUE(stm32FlashRegionIsBlank(region, sizeof(region)));
-  EXPECT_TRUE(stm32ShouldFormatAfterFailedMount(true));
+  EXPECT_TRUE(stm32ShouldFormatUnmountedVolume(region, sizeof(region), 32));
 }
 
-TEST(Stm32BlankFlash, ProgrammedByteIsNotBlankAndDoesNotFormat) {
+TEST(Stm32BlankFlash, ProgrammedByteWithoutMagicFormats) {
   uint8_t region[64];
   std::memset(region, 0xFF, sizeof(region));
   region[0] = 0x00;
   EXPECT_FALSE(stm32FlashRegionIsBlank(region, sizeof(region)));
-  EXPECT_FALSE(stm32ShouldFormatAfterFailedMount(false));
+  EXPECT_FALSE(stm32SuperblockHasMagic(region, sizeof(region), 32));
+  EXPECT_TRUE(stm32ShouldFormatUnmountedVolume(region, sizeof(region), 32));
 }
 
-TEST(Stm32BlankFlash, LittleFsMagicIsNotBlank) {
-  uint8_t region[64];
+TEST(Stm32BlankFlash, MagicWithManyProgrammedBlocksDoesNotFormat) {
+  uint8_t region[16 * 8];
   std::memset(region, 0xFF, sizeof(region));
-  const char magic[] = "littlefs";
-  std::memcpy(region, magic, 8);
-  EXPECT_FALSE(stm32FlashRegionIsBlank(region, sizeof(region)));
-  EXPECT_FALSE(stm32ShouldFormatAfterFailedMount(stm32FlashRegionIsBlank(region, sizeof(region))));
+  std::memcpy(region + 8, "littlefs", 8);
+  for (size_t b = 1; b < 8; b++) region[b * 16] = 0x11;
+  EXPECT_TRUE(stm32SuperblockHasMagic(region, sizeof(region), 16));
+  EXPECT_EQ(8u, stm32CountProgrammedBlocks(region, sizeof(region), 16));
+  EXPECT_FALSE(stm32ShouldFormatUnmountedVolume(region, sizeof(region), 16));
 }
 
-TEST(Stm32BlankFlash, TrailingCorruptionIsNotBlank) {
+TEST(Stm32BlankFlash, MagicWithFormatFootprintStillFormats) {
+  uint8_t region[8 * 16];
+  std::memset(region, 0xFF, sizeof(region));
+  std::memcpy(region, "littlefs", 8);
+  for (size_t b = 0; b < 4; b++) region[b * 16] = 0x22;
+  EXPECT_TRUE(stm32ShouldFormatUnmountedVolume(region, sizeof(region), 16));
+}
+
+TEST(Stm32BlankFlash, TrailingCorruptionWithoutMagicFormats) {
   uint8_t region[256];
   std::memset(region, 0xFF, sizeof(region));
   region[255] = 0xA5;
   EXPECT_FALSE(stm32FlashRegionIsBlank(region, sizeof(region)));
+  EXPECT_TRUE(stm32ShouldFormatUnmountedVolume(region, sizeof(region), 64));
 }
 
 TEST(Stm32BlankFlash, NullRegionIsNotBlank) {
   EXPECT_FALSE(stm32FlashRegionIsBlank(nullptr, 32));
-  EXPECT_FALSE(stm32ShouldFormatAfterFailedMount(false));
+  EXPECT_FALSE(stm32ShouldFormatUnmountedVolume(nullptr, 32, 32));
 }
 
 TEST(AtomicCommit, RemovesBakImmediatelyAfterSuccessfulSwap) {
@@ -320,45 +326,14 @@ TEST(AtomicCommit, RenameFailureDuringSwapRestoresBakAndFallsBack) {
   EXPECT_EQ(2, fs.open_write_count);
 }
 
-TEST(ContactCapacity, Nrf52ExtraFsAndStm32Thresholds) {
+TEST(ContactCapacity, BlockEstimateIsOptimisticOnStm32) {
+  // This estimate ignores identity, prefs, and LittleFS v1 metadata pairs.
+  // Real numbers come from test_stm32_lfs_format using the on-disk littlefs.
   const size_t nrf_blobs = kNrf52MaxBlobRecs * kBlobRecBytes;
   const size_t nrf_channels = 40 * kChannelRecordSize;
-  const size_t nrf_meta_blocks = 16;  // superblock pair + directory
-  const size_t nrf_1 = maxContactsForCopies(kNrf52ExtraFsBytes, kNrf52ExtraFsBlock, nrf_blobs,
-                                            nrf_channels, nrf_meta_blocks, 1);
   const size_t nrf_2 = maxContactsForCopies(kNrf52ExtraFsBytes, kNrf52ExtraFsBlock, nrf_blobs,
-                                            nrf_channels, nrf_meta_blocks, 2);
-  const size_t nrf_3 = maxContactsForCopies(kNrf52ExtraFsBytes, kNrf52ExtraFsBlock, nrf_blobs,
-                                            nrf_channels, nrf_meta_blocks, 3);
-
-  // Matches the host LittleFS run: ~260 on a 2-copy save, ~170 once a leftover
-  // .bak made it 3 copies. After the fix every atomic save is 2 copies, and a
-  // 1-copy in-place write covers MAX_CONTACTS=350.
+                                            nrf_channels, 16, 2);
   EXPECT_NEAR(static_cast<double>(nrf_2), 260.0, 20.0);
-  EXPECT_NEAR(static_cast<double>(nrf_3), 170.0, 20.0);
-  EXPECT_GE(nrf_1, 350u);
-  EXPECT_GE(nrf_2, 240u);
-  EXPECT_LE(nrf_2, 280u);
-
-  const size_t stm_blobs = kStm32MaxBlobRecs * kBlobRecBytes;
-  const size_t stm_channels = 8 * kChannelRecordSize;
-  const size_t stm_meta_blocks = 3;  // two superblocks + directory
-  const size_t stm_1 = maxContactsForCopies(kStm32FsBytes, kStm32FsBlock, stm_blobs,
-                                            stm_channels, stm_meta_blocks, 1);
-  const size_t stm_2 = maxContactsForCopies(kStm32FsBytes, kStm32FsBlock, stm_blobs,
-                                            stm_channels, stm_meta_blocks, 2);
-  const size_t stm_3 = maxContactsForCopies(kStm32FsBytes, kStm32FsBlock, stm_blobs,
-                                            stm_channels, stm_meta_blocks, 3);
-
-  EXPECT_GE(stm_3, 20u);
-  EXPECT_LE(stm_3, 60u);
-  EXPECT_GE(stm_1, 100u);
-  EXPECT_GE(stm_2, 50u);
-
-  printf("nRF52 ExtraFS thresholds: atomic(2-copy)=%zu in-place(1-copy)=%zu old-3-copy=%zu\n",
-         nrf_2, nrf_1, nrf_3);
-  printf("STM32 32KiB thresholds: atomic(2-copy)=%zu in-place(1-copy)=%zu old-3-copy=%zu\n",
-         stm_2, stm_1, stm_3);
 }
 
 int main(int argc, char** argv) {

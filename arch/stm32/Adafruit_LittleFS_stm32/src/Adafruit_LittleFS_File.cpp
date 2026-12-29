@@ -109,6 +109,8 @@ bool File::_open_dir (char const *filepath)
 
 bool File::open (char const *filepath, uint8_t mode)
 {
+  if (!_fs->mounted()) return false;
+
   bool ret = false;
   _fs->_lockFS();
 

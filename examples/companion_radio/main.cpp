@@ -159,7 +159,7 @@ void setup() {
   fast_rng.begin(radio_driver.getRngSeed());
 
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
-  InternalFS.begin();
+  if (!InternalFS.begin()) { halt(); }
   #if defined(QSPIFLASH)
     if (!QSPIFlash.begin()) {
       // CustomLFS_QSPIFlash::begin() still formats when its own mount fails.

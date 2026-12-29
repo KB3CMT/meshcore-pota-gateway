@@ -36,7 +36,7 @@ void halt() {
 
 void loadOrCreateIdentity() {
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
-  InternalFS.begin();
+  if (!InternalFS.begin()) { halt(); }
   IdentityStore store(InternalFS, "");
 #elif defined(ESP32)
   mountSPIFFS();

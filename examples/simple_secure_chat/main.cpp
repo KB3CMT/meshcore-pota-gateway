@@ -582,7 +582,7 @@ void setup() {
   fast_rng.begin(radio_driver.getRngSeed());
 
 #if defined(NRF52_PLATFORM)
-  InternalFS.begin();
+  if (!InternalFS.begin()) { halt(); }
   the_mesh.begin(InternalFS);
 #elif defined(RP2040_PLATFORM)
   LittleFS.begin();

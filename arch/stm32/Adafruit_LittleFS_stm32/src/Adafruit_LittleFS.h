@@ -42,6 +42,7 @@ class Adafruit_LittleFS
 
     bool begin(struct lfs_config * cfg = NULL);
     void end(void);
+    bool mounted(void) const { return _mounted; }
 
     // Open the specified file/directory with the supplied mode (e.g. read or
     // write, etc). Returns a File object for interacting with the file.
