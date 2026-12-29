@@ -135,40 +135,39 @@ static size_t maxContactsForCopies(size_t fs_bytes, size_t block, size_t blob_by
   return (blocks_per_copy * block) / kContactRecordSize;
 }
 
-TEST(Stm32BlankFlash, ErasedRegionIsBlank) {
-  uint8_t region[64];
+TEST(Stm32BlankFlash, ErasedRegionIsBlankAndFormats) {
+  uint8_t region[16 * 16];
   std::memset(region, 0xFF, sizeof(region));
   EXPECT_TRUE(stm32FlashRegionIsBlank(region, sizeof(region)));
-  EXPECT_TRUE(stm32ShouldFormatAfterFailedMount(true));
+  EXPECT_TRUE(stm32ShouldFormatAfterFailedMount(region, sizeof(region), 16));
 }
 
-TEST(Stm32BlankFlash, ProgrammedByteIsNotBlankAndDoesNotFormat) {
-  uint8_t region[64];
+TEST(Stm32BlankFlash, FirstFormatBlocksProgrammedStillFormats) {
+  uint8_t region[16 * 16];
   std::memset(region, 0xFF, sizeof(region));
-  region[0] = 0x00;
+  for (size_t b = 0; b < 4; b++) region[b * 16] = 0x11;
+  std::memcpy(region + 8, "littlefs", 8);
   EXPECT_FALSE(stm32FlashRegionIsBlank(region, sizeof(region)));
-  EXPECT_FALSE(stm32ShouldFormatAfterFailedMount(false));
+  EXPECT_TRUE(stm32ShouldFormatAfterFailedMount(region, sizeof(region), 16));
 }
 
-TEST(Stm32BlankFlash, LittleFsMagicIsNotBlank) {
-  uint8_t region[64];
+TEST(Stm32BlankFlash, DataPastFirstFormatBlocksDoesNotFormat) {
+  uint8_t region[16 * 16];
   std::memset(region, 0xFF, sizeof(region));
-  const char magic[] = "littlefs";
-  std::memcpy(region, magic, 8);
-  EXPECT_FALSE(stm32FlashRegionIsBlank(region, sizeof(region)));
-  EXPECT_FALSE(stm32ShouldFormatAfterFailedMount(stm32FlashRegionIsBlank(region, sizeof(region))));
+  region[4 * 16] = 0x22;
+  EXPECT_FALSE(stm32ShouldFormatAfterFailedMount(region, sizeof(region), 16));
 }
 
-TEST(Stm32BlankFlash, TrailingCorruptionIsNotBlank) {
-  uint8_t region[256];
+TEST(Stm32BlankFlash, MagicGoneWithUserBlocksDoesNotFormat) {
+  uint8_t region[16 * 16];
   std::memset(region, 0xFF, sizeof(region));
-  region[255] = 0xA5;
-  EXPECT_FALSE(stm32FlashRegionIsBlank(region, sizeof(region)));
+  region[5 * 16] = 0x33;
+  EXPECT_FALSE(stm32ShouldFormatAfterFailedMount(region, sizeof(region), 16));
 }
 
-TEST(Stm32BlankFlash, NullRegionIsNotBlank) {
+TEST(Stm32BlankFlash, NullRegionDoesNotFormat) {
   EXPECT_FALSE(stm32FlashRegionIsBlank(nullptr, 32));
-  EXPECT_FALSE(stm32ShouldFormatAfterFailedMount(false));
+  EXPECT_FALSE(stm32ShouldFormatAfterFailedMount(nullptr, 32, 32));
 }
 
 TEST(AtomicCommit, RemovesBakImmediatelyAfterSuccessfulSwap) {

@@ -13,10 +13,21 @@ inline bool stm32FlashRegionIsBlank(const uint8_t* data, size_t len) {
   return true;
 }
 
-// After a failed mount, format only a never-written volume. A region that
-// already holds programmed bytes is left alone so a later mount error cannot
-// wipe contacts and prefs. FORMAT_FS is an explicit wipe and is handled
-// separately in InternalFileSystem::begin().
-inline bool stm32ShouldFormatAfterFailedMount(bool region_is_blank) {
-  return region_is_blank;
+// lfs_format() on a blank volume allocates the superblock pair and the root
+// pair (blocks 0-3). It programs a subset of those and never writes further
+// blocks. Identity, prefs, and contacts allocate block 4 and up.
+#ifndef STM32_LFS_FIRST_FORMAT_BLOCKS
+#define STM32_LFS_FIRST_FORMAT_BLOCKS 4
+#endif
+
+// After a failed mount, format only a blank chip or a first format that was
+// interrupted (programming confined to blocks 0-3). Data past that footprint
+// is treated as a used volume and is left alone, even if the superblock
+// magic is gone. FORMAT_FS is an explicit wipe in InternalFileSystem::begin().
+inline bool stm32ShouldFormatAfterFailedMount(const uint8_t* data, size_t len,
+                                              size_t block_size) {
+  if (data == nullptr || block_size == 0) return false;
+  const size_t skip = block_size * (size_t)STM32_LFS_FIRST_FORMAT_BLOCKS;
+  if (len <= skip) return stm32FlashRegionIsBlank(data, len);
+  return stm32FlashRegionIsBlank(data + skip, len - skip);
 }
