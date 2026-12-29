@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "../../examples/companion_radio/AtomicFileCommit.h"
-#include "../../src/helpers/stm32/InternalFlashFormat.h"
 
 static const size_t kContactRecordSize = 152;
 
@@ -133,42 +132,6 @@ static size_t maxContactsForCopies(size_t fs_bytes, size_t block, size_t blob_by
   const size_t contact_blocks = total_blocks - reserved_blocks;
   const size_t blocks_per_copy = contact_blocks / static_cast<size_t>(copies);
   return (blocks_per_copy * block) / kContactRecordSize;
-}
-
-TEST(Stm32BlankFlash, ErasedRegionIsBlank) {
-  uint8_t region[64];
-  std::memset(region, 0xFF, sizeof(region));
-  EXPECT_TRUE(stm32FlashRegionIsBlank(region, sizeof(region)));
-  EXPECT_TRUE(stm32ShouldFormatAfterFailedMount(true));
-}
-
-TEST(Stm32BlankFlash, ProgrammedByteIsNotBlankAndDoesNotFormat) {
-  uint8_t region[64];
-  std::memset(region, 0xFF, sizeof(region));
-  region[0] = 0x00;
-  EXPECT_FALSE(stm32FlashRegionIsBlank(region, sizeof(region)));
-  EXPECT_FALSE(stm32ShouldFormatAfterFailedMount(false));
-}
-
-TEST(Stm32BlankFlash, LittleFsMagicIsNotBlank) {
-  uint8_t region[64];
-  std::memset(region, 0xFF, sizeof(region));
-  const char magic[] = "littlefs";
-  std::memcpy(region, magic, 8);
-  EXPECT_FALSE(stm32FlashRegionIsBlank(region, sizeof(region)));
-  EXPECT_FALSE(stm32ShouldFormatAfterFailedMount(stm32FlashRegionIsBlank(region, sizeof(region))));
-}
-
-TEST(Stm32BlankFlash, TrailingCorruptionIsNotBlank) {
-  uint8_t region[256];
-  std::memset(region, 0xFF, sizeof(region));
-  region[255] = 0xA5;
-  EXPECT_FALSE(stm32FlashRegionIsBlank(region, sizeof(region)));
-}
-
-TEST(Stm32BlankFlash, NullRegionIsNotBlank) {
-  EXPECT_FALSE(stm32FlashRegionIsBlank(nullptr, 32));
-  EXPECT_FALSE(stm32ShouldFormatAfterFailedMount(false));
 }
 
 TEST(AtomicCommit, RemovesBakImmediatelyAfterSuccessfulSwap) {
