@@ -4,7 +4,7 @@
 
 #include "Dispatcher.cpp"
 #include "Mesh.cpp"
-#include "helpers/AdvertDataHelpers.cpp"
+#include "helpers/AdvertDataHelpers.h"
 #include "helpers/BaseChatMesh.cpp"
 
 void StrHelper::strncpy(char* dest, const char* src, size_t buf_sz) {
